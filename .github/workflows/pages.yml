@@ -1,0 +1,58 @@
+# GitHub Pages 배포: 저장소의 js/config.js는 키가 비어 있고,
+# 배포할 때만 저장소 Secret GOOGLE_MAPS_KEY(선택: GOOGLE_MAP_ID)를 채워 넣어 올림.
+# 사용하려면 Settings → Pages → Source를 "GitHub Actions"로 바꾸고 Secret을 등록.
+# Secret이 없으면 아무것도 배포하지 않음(기존 브랜치 배포를 방해하지 않게).
+name: Deploy Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    env:
+      GOOGLE_MAPS_KEY: ${{ secrets.GOOGLE_MAPS_KEY }}
+      GOOGLE_MAP_ID: ${{ secrets.GOOGLE_MAP_ID }}
+    steps:
+      - name: Check secret
+        id: check
+        run: |
+          if [ -n "$GOOGLE_MAPS_KEY" ]; then echo "ok=true" >> "$GITHUB_OUTPUT"; else echo "::notice::GOOGLE_MAPS_KEY 없음 → 배포 건너뜀"; fi
+      - uses: actions/checkout@v4
+        if: steps.check.outputs.ok == 'true'
+      - name: Inject map key
+        if: steps.check.outputs.ok == 'true'
+        run: |
+          mkdir -p _site
+          cp -r index.html css js _site/
+          node -e '
+            const fs = require("fs"), p = "_site/js/config.js";
+            let s = fs.readFileSync(p, "utf8");
+            s = s.replace(/googleMapsKey: '\'''\''/, "googleMapsKey: " + JSON.stringify(process.env.GOOGLE_MAPS_KEY.trim()))
+                 .replace(/googleMapId: '\'''\''/, "googleMapId: " + JSON.stringify((process.env.GOOGLE_MAP_ID || "").trim()));
+            if (!s.includes(process.env.GOOGLE_MAPS_KEY.trim())) { console.error("config.js 치환 실패"); process.exit(1); }
+            fs.writeFileSync(p, s);
+          '
+      - uses: actions/configure-pages@v5
+        if: steps.check.outputs.ok == 'true'
+      - uses: actions/upload-pages-artifact@v3
+        if: steps.check.outputs.ok == 'true'
+        with:
+          path: _site
+      - uses: actions/deploy-pages@v4
+        id: deployment
+        if: steps.check.outputs.ok == 'true'

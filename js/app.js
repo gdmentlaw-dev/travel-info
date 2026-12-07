@@ -1,5 +1,5 @@
 /* =========================================================
-   화면 렌더링 + 스크롤 애니메이션(Lenis + GSAP ScrollTrigger) + 지도(Leaflet)
+   화면 렌더링 + 스크롤 애니메이션(Lenis + GSAP ScrollTrigger) + 지도(js/map.js: Google Maps / Leaflet)
    ========================================================= */
 (() => {
   const $ = (s, el = document) => el.querySelector(s);
@@ -74,51 +74,39 @@
     requestAnimationFrame(() => scrollToEl($('#season'), -40));
   });
 
-  /* ---------- 지도 ---------- */
-  const map = L.map('map', { zoomControl: false, scrollWheelZoom: true, attributionControl: true });
-  L.control.zoom({ position: 'bottomright' }).addTo(map);
-  L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 18,
-    attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
-  }).addTo(map);
-  let layer = L.layerGroup().addTo(map);
-  let markers = {}, dayLayers = [], currentDays = [], activeMarker = null, activeDay = 0;
+  /* ---------- 지도 (Google Maps 또는 Leaflet — js/map.js) ---------- */
+  let map = null, markers = {}, days = [], activeId = null, activeDay = 0;
 
-  function drawMap(dest, days) {
-    layer.clearLayers(); markers = {}; dayLayers = [];
-    days.forEach((d, di) => {
-      const g = L.layerGroup();
-      const pts = [[d.start.lat, d.start.lng], ...d.spots.map(s => [s.lat, s.lng]), [d.end.lat, d.end.lng]];
-      g.addLayer(L.polyline(pts, { color: d.color, weight: 4, opacity: .85, dashArray: '2 8', lineCap: 'round' }));
-      d.spots.forEach((s, i) => {
-        const icon = L.divIcon({ className: '', html: `<div class="mk" style="--c:${d.color}"><span>${i + 1}</span></div>`, iconSize: [30, 30], iconAnchor: [15, 30], popupAnchor: [0, -28] });
-        const m = L.marker([s.lat, s.lng], { icon, riseOnHover: true })
-          .bindPopup(`<div class="pop"><img src="${imgUrl(s.img, 500)}" alt=""><b>Day ${d.day} · ${esc(s.name)}</b><small>${esc(s.local)} · ${CAT[s.cat]}</small></div>`);
-        m.on('click', () => scrollToEl($(`#ti-${s.id}`), -window.innerHeight * 0.3));
-        markers[s.id] = m;
-        g.addLayer(m);
-      });
-      [d.start, d.end].forEach(b => g.addLayer(L.marker([b.lat, b.lng], {
-        icon: L.divIcon({ className: '', html: '<div class="mk-base"></div>', iconSize: [14, 14], iconAnchor: [7, 7] }),
-      }).bindTooltip(b.name)));
-      dayLayers.push({ g, pts });
-    });
+  const spotPopup = (s, head) => `<div class="pop"><img src="${imgUrl(s.img, 500)}" alt=""><b>${head}</b><small>${esc(s.local)} · ${CAT[s.cat]}</small>` +
+    `<span class="pop-links"><a href="${TripMap.gmapsUrl(s)}" target="_blank" rel="noopener">구글맵 ↗</a><a href="${TripMap.directionsUrl(s)}" target="_blank" rel="noopener">길찾기 ↗</a></span></div>`;
 
+  function drawMap(dest, plan) {
+    days = plan.map(d => ({ d, pts: [[d.start.lat, d.start.lng], ...d.spots.map(s => [s.lat, s.lng]), [d.end.lat, d.end.lng]] }));
     $('#mapDays').innerHTML = `<button data-d="0" class="on">전체</button>` +
-      days.map(d => `<button data-d="${d.day}" style="--c:${d.color}">Day ${d.day}</button>`).join('');
+      plan.map(d => `<button data-d="${d.day}" style="--c:${d.color}">Day ${d.day}</button>`).join('');
+    activeDay = -1;
     showDay(0, false);
   }
 
+  // 고른 날(0 = 전체)의 선·마커만 다시 그림
   function showDay(n, animate = true) {
-    activeDay = n;
-    layer.clearLayers();
-    dayLayers.forEach((dl, i) => { if (n === 0 || n === i + 1) layer.addLayer(dl.g); });
     $$('#mapDays button').forEach(b => b.classList.toggle('on', +b.dataset.d === n));
-    const pts = n === 0 ? dayLayers.flatMap(d => d.pts) : dayLayers[n - 1]?.pts;
-    if (pts?.length) {
-      const b = L.latLngBounds(pts);
-      animate && !reduce ? map.flyToBounds(b, { padding: [60, 60], duration: 1.1, maxZoom: 13 }) : map.fitBounds(b, { padding: [60, 60], maxZoom: 13 });
-    }
+    if (!map || n === activeDay) return;
+    activeDay = n;
+    map.clear(); markers = {}; activeId = null;
+    days.forEach(({ d, pts }, i) => {
+      if (n && n !== i + 1) return;
+      map.line(pts, { color: d.color });
+      d.spots.forEach((s, j) => {
+        markers[s.id] = map.marker([s.lat, s.lng], `<div class="mk" style="--c:${d.color}"><span>${j + 1}</span></div>`, {
+          popup: spotPopup(s, `Day ${d.day} · ${esc(s.name)}`),
+          onClick: () => scrollToEl($(`#ti-${s.id}`), -window.innerHeight * 0.3),
+        });
+      });
+      [d.start, d.end].forEach(b => map.marker([b.lat, b.lng], '<div class="mk-base"></div>', { title: b.name, center: true }));
+    });
+    const pts = n === 0 ? days.flatMap(x => x.pts) : days[n - 1]?.pts || [];
+    map.fit(pts, animate);
   }
   $('#mapDays').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -128,12 +116,23 @@
   });
 
   function focusSpot(id, dayN) {
+    if (!map) return;
     if (activeDay !== dayN) showDay(dayN, false);
     const m = markers[id]; if (!m) return;
-    if (activeMarker) activeMarker.getElement()?.querySelector('.mk')?.classList.remove('on');
-    activeMarker = m;
-    m.getElement()?.querySelector('.mk')?.classList.add('on');
-    reduce ? map.setView(m.getLatLng(), 13) : map.flyTo(m.getLatLng(), 13, { duration: 1.2 });
+    const prev = markers[activeId];
+    if (prev) { prev.el?.querySelector('.mk')?.classList.remove('on'); prev.setZ(0); }
+    activeId = id;
+    m.el?.querySelector('.mk')?.classList.add('on'); m.setZ(1000);
+    const s = days[dayN - 1].d.spots.find(x => x.id === id);
+    map.fly([s.lat, s.lng], 13);
+  }
+
+  function setMap(m) {
+    map = m;
+    document.body.classList.toggle('gmaps', m.engine === 'google');
+    $('#mapCredit').textContent = m.engine === 'google' ? '지도: Google Maps' : '지도: © OpenStreetMap contributors';
+    activeDay = -1;
+    showDay(0, false);
   }
 
   /* ---------- 렌더 ---------- */
@@ -193,7 +192,7 @@
     $('#timeline').innerHTML = plan.map(d => dayHTML(d, dest, month)).join('');
 
     drawMap(dest, plan);
-    requestAnimationFrame(() => map.invalidateSize());
+    requestAnimationFrame(() => map?.resize());
     animate();
   }
 
@@ -243,6 +242,7 @@
             ${mNote ? `<p class="note"><b>${month}월 팁</b> ${esc(mNote)}</p>` : ''}
             ${s.tip ? `<p class="note"><b>TIP</b> ${esc(s.tip)}</p>` : ''}
             <div class="tags">${s.tags.map(t => `<span>#${esc(t)}</span>`).join('')}</div>
+            <div class="pop-links maplinks"><a href="${TripMap.gmapsUrl(s)}" target="_blank" rel="noopener">구글맵에서 보기 ↗</a><a href="${TripMap.directionsUrl(s)}" target="_blank" rel="noopener">길찾기 ↗</a></div>
           </div>
         </div>
       </article>`;
@@ -331,11 +331,12 @@
       scrollToEl($('#plan'), -60);
       setTimeout(() => {
         showDay(0);
-        L.popup().setLatLng([s.lat, s.lng]).setContent(`<div class="pop"><img src="${imgUrl(s.img, 500)}" alt=""><b>${esc(s.name)}</b><small>이번 일정엔 포함되지 않았어요. 일수를 늘려 보세요.</small></div>`).openOn(map);
+        map?.popupAt([s.lat, s.lng], `<div class="pop"><img src="${imgUrl(s.img, 500)}" alt=""><b>${esc(s.name)}</b><small>이번 일정엔 포함되지 않았어요. 일수를 늘려 보세요.</small></div>`);
       }, 900);
     }
   });
 
   window.addEventListener('load', () => ScrollTrigger.refresh());
   render(initDest, state.month, $('#daysSeg input:checked').value | 0);
+  TripMap.create($('#map'), setMap).then(setMap);
 })();

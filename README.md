@@ -4,7 +4,7 @@
 
 - 지원 도시: 오키나와, 가고시마, 다카마쓰, 오사카, 도쿄, 하코다테, 삿포로
 - 스크롤 애니메이션: [Lenis](https://github.com/darkroomengineering/lenis) + [GSAP ScrollTrigger](https://gsap.com/docs/v3/Plugins/ScrollTrigger/)
-- 지도: [Leaflet](https://leafletjs.com/) + OpenStreetMap
+- 지도: Google Maps (키가 있을 때) / [Leaflet](https://leafletjs.com/) + OpenStreetMap
 - 빌드 과정 없음 — HTML/CSS/JS 파일 그대로 배포
 
 ## 로컬에서 보기
@@ -26,6 +26,8 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 | `js/credits.js` | 사진별 작가·라이선스 |
 | `js/planner.js` | 일정 생성 (권역 배치 → 월별 점수 → 최근접 순서 → 시간표) |
 | `js/app.js` | 화면 렌더링, 스크롤 애니메이션, 지도 연동 |
+| `js/map.js` | 지도 엔진 (Google Maps ↔ Leaflet 공통 래퍼) |
+| `js/config.js` | 구글맵 키·Map ID |
 
 ### 도시 추가하기
 
@@ -33,9 +35,23 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 2. `index.html`에 `<script src="js/cities/<id>.js"></script>`를 추가합니다.
 3. 새 사진이 있다면 `js/credits.js`에 작가·라이선스를 추가합니다.
 
+### 구글맵 켜기
+
+`js/config.js`의 `googleMapsKey`가 비어 있으면 OpenStreetMap 지도, 키가 있으면 Google Maps를 씁니다 (키가 막히면 자동으로 OpenStreetMap으로 돌아감). 일정 카드·지도 팝업의 `구글맵 ↗ / 길찾기 ↗` 링크는 키와 상관없이 항상 나옵니다.
+
+1. [Google Cloud Console](https://console.cloud.google.com/)에서 **Maps JavaScript API** 사용 설정 후 API 키 만들기
+2. 키 제한 (이 키는 공개 저장소에 그대로 보이므로 필수)
+   - Application restrictions → Websites: `https://gdmentlaw-dev.github.io/travel-info/*` (로컬 확인용 `http://localhost:5173/*`)
+   - API restrictions → Maps JavaScript API만
+   - (권장) Quotas에서 하루 한도, Billing에서 예산 알림
+3. (선택) Map management에서 JavaScript Map ID 만들기 → `googleMapId`
+4. `js/config.js`에 넣고 `main`에 push
+
+로컬에서는 주소 끝에 `&gmap`을 붙이면 키 없이 '개발용' 구글맵으로 확인할 수 있습니다.
+
 ## 출처·라이선스
 
 - 사진: Wikimedia Commons 기여자. 각 사진 위에 작가와 라이선스를 표기하고 원본 페이지로 연결했습니다. 사진은 Wikimedia 서버에서 직접 불러오며, 이 저장소에는 포함되어 있지 않습니다.
-- 지도 타일: © OpenStreetMap contributors. 방문자가 많아지면 [타일 사용 정책](https://operations.osmfoundation.org/policies/tiles/)에 따라 별도 타일 제공 업체로 바꾸는 것이 좋습니다.
+- 지도: Google Maps (키가 있을 때) / © OpenStreetMap contributors. 방문자가 많아지면 [타일 사용 정책](https://operations.osmfoundation.org/policies/tiles/)에 따라 별도 타일 제공 업체로 바꾸는 것이 좋습니다.
 - 기후: 각 도시 기상 관측소 평년값(1991–2020) 기준 근사치.
 - 운영 시간·요금·투어 운항 등은 바뀔 수 있으니 방문 전 공식 정보를 확인하세요.

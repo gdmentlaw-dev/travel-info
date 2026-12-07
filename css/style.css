@@ -204,6 +204,14 @@ section { position: relative; }
 .pop img { width: 100%; height: 100px; object-fit: cover; border-radius: 8px; margin-bottom: 6px; }
 .pop b { font-size: 14px; }
 .pop small { color: #6b7479; display: block; }
+.pop-links { display: flex; gap: 6px; margin-top: 8px; }
+.pop-links a { flex: 1; text-align: center; padding: 5px 0; border-radius: 999px; background: #eef2f3; color: #1d2327; font: 700 12px var(--sans); text-decoration: none; }
+.pop-links a:hover { background: #1d2327; color: #fff; }
+/* google maps: 마커 내용이 아래-가운데 기준으로 붙으므로 출발/도착 점은 반 칸 내림 */
+.gpin.center { transform: translateY(50%); }
+.gmaps .gm-style .gm-style-iw-c { padding: 10px 12px !important; }
+.gmaps .gm-style .gm-style-iw-d { overflow: hidden !important; }
+.gmaps .gm-style-iw-chr { position: absolute; right: 0; top: 0; z-index: 1; }
 
 .footer { padding: 40px 0 60px; border-top: 1px solid var(--line); color: var(--ink-3); font-size: 13px; }
 .footer p { margin: 4px 0; }
@@ -237,3 +245,4 @@ section { position: relative; }
 @media (prefers-reduced-motion: reduce) {
   .scroll-cue span { animation: none; }
 }
+.maplinks { max-width: 320px; margin-top: 12px; }
