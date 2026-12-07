@@ -37,16 +37,18 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 
 ### 구글맵 켜기
 
-`js/config.js`의 `googleMapsKey`가 비어 있으면 OpenStreetMap 지도, 키가 있으면 Google Maps를 씁니다 (키가 막히면 자동으로 OpenStreetMap으로 돌아감). 일정 카드·지도 팝업의 `구글맵 ↗ / 길찾기 ↗` 링크는 키와 상관없이 항상 나옵니다.
+키는 저장소에 넣지 않습니다. 저장소의 `js/config.js`는 키가 비어 있고, `.github/workflows/pages.yml`이 배포할 때만 Secret 값을 채워 올립니다. 키가 없거나 막히면 OpenStreetMap 지도를 씁니다. 일정 카드·지도 팝업의 `구글맵 ↗ / 길찾기 ↗` 링크는 키와 상관없이 항상 나옵니다.
 
 1. [Google Cloud Console](https://console.cloud.google.com/)에서 **Maps JavaScript API** 사용 설정 후 API 키 만들기
-2. 키 제한 (이 키는 공개 저장소에 그대로 보이므로 필수)
+2. 키 제한 (배포된 사이트에서는 브라우저가 키를 받아 가므로 필수)
    - Application restrictions → Websites: `https://gdmentlaw-dev.github.io/travel-info/*` (로컬 확인용 `http://localhost:5173/*`)
    - API restrictions → Maps JavaScript API만
    - (권장) Quotas에서 하루 한도, Billing에서 예산 알림
-3. (선택) Map management에서 JavaScript Map ID 만들기 → `googleMapId`
-4. `js/config.js`에 넣고 `main`에 push
+3. 저장소 **Settings → Secrets and variables → Actions**에 `GOOGLE_MAPS_KEY` 등록 (선택: `GOOGLE_MAP_ID`)
+4. **Settings → Pages → Source**를 **GitHub Actions**로 변경
+5. **Actions → Deploy Pages → Run workflow** (이후엔 `main`에 push할 때마다 자동)
 
+로컬에서 키를 써 보려면 `js/config.js`에 잠깐 넣되 커밋하지 마세요.
 로컬에서는 주소 끝에 `&gmap`을 붙이면 키 없이 '개발용' 구글맵으로 확인할 수 있습니다.
 
 ## 출처·라이선스
