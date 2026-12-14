@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>랜덤 여행 뽑기 — 여행노트 API 예제</title>
+  <style>
+    :root { --bg:#f7f3ec; --paper:#fffdf9; --ink:#1d2327; --ink-2:#4a545b; --line:#e2d9ca; --sea:#0f7d8c; --coral:#ef6c4d; }
+    @media (prefers-color-scheme: dark) {
+      :root { --bg:#12171a; --paper:#1c2429; --ink:#eef2f3; --ink-2:#b9c3c8; --line:#2b363c; --sea:#3fb8c6; }
+    }
+    * { box-sizing: border-box; }
+    body { margin:0; background:var(--bg); color:var(--ink); font:16px/1.6 'Noto Sans KR', system-ui, sans-serif; }
+    main { max-width:960px; margin:0 auto; padding:32px 20px 64px; }
+    a { color:var(--sea); }
+    h1 { margin:0 0 4px; font-size:30px; }
+    .lead { margin:0 0 20px; color:var(--ink-2); }
+    form { display:flex; flex-wrap:wrap; gap:10px; align-items:flex-end; }
+    label { display:grid; font-size:12px; color:var(--ink-2); }
+    select, button { font:inherit; padding:9px 14px; border-radius:10px; border:1px solid var(--line); background:var(--paper); color:var(--ink); }
+    button { background:var(--coral); border-color:var(--coral); color:#fff; font-weight:700; cursor:pointer; }
+    button:disabled { opacity:.6; cursor:wait; }
+    .request { margin:14px 0 24px; padding:10px 14px; border:1px dashed var(--line); border-radius:10px; font:13px/1.5 ui-monospace, Consolas, monospace; overflow-wrap:anywhere; }
+    .card { background:var(--paper); border:1px solid var(--line); border-radius:16px; overflow:hidden; margin-bottom:18px; }
+    .hero img { display:block; width:100%; height:280px; object-fit:cover; }
+    .body { padding:16px 20px 20px; }
+    h2, h3 { margin:0 0 6px; }
+    .meta { margin:0; color:var(--ink-2); }
+    .credit { font-size:11px; color:var(--ink-2); }
+    ul { list-style:none; margin:10px 0 0; padding:0; }
+    li { display:grid; grid-template-columns:52px 96px 1fr; gap:12px; padding:10px 0; border-top:1px solid var(--line); }
+    li img { width:96px; height:72px; object-fit:cover; border-radius:8px; }
+    time { font-weight:700; color:var(--sea); }
+    li p { margin:0; font-size:14px; color:var(--ink-2); }
+    @media (max-width:560px) { li { grid-template-columns:48px 1fr; } li a.thumb { display:none; } }
+  </style>
+</head>
+<body>
+<main>
+  <h1>🎲 랜덤 여행 뽑기</h1>
+  <p class="lead">여행노트의 <code>/api/random_trip</code> API를 사용하는 예제 페이지입니다. · <a href="./">여행노트 본 사이트</a></p>
+
+  <form id="form">
+    <label>도시<select name="city"><option value="">랜덤</option><option value="kagoshima">가고시마</option><option value="okinawa">오키나와</option><option value="takamatsu">다카마쓰</option><option value="osaka">오사카</option><option value="tokyo">도쿄</option><option value="hakodate">하코다테</option><option value="sapporo">삿포로</option></select></label>
+    <label>달<select name="month"><option value="">랜덤</option></select></label>
+    <label>일정<select name="days"><option value="">랜덤</option><option value="2">1박 2일</option><option value="3">2박 3일</option><option value="4">3박 4일</option><option value="5">4박 5일</option></select></label>
+    <button id="go">여행 뽑기</button>
+  </form>
+
+  <div class="request">요청: <a id="url" target="_blank" rel="noopener"></a></div>
+  <div id="result" aria-live="polite"></div>
+</main>
+
+<script>
+  const API = 'https://travel-info-oghv.vercel.app/api/random_trip';
+  const form = document.getElementById('form');
+  const go = document.getElementById('go');
+  const result = document.getElementById('result');
+  const link = document.getElementById('url');
+  for (let m = 1; m <= 12; m++) form.month.add(new Option(`${m}월`, m));
+
+  // 태그를 만드는 도우미. 글자는 텍스트 노드로만 넣습니다.
+  function el(tag, attrs = {}, ...children) {
+    const node = Object.assign(document.createElement(tag), attrs);
+    node.append(...children.filter(Boolean));
+    return node;
+  }
+  const credit = p => el('a', { className: 'credit', href: p.source, target: '_blank', rel: 'noopener', textContent: p.credit });
+
+  function spotRow(s) {
+    return el('li', {},
+      el('time', { textContent: s.time }),
+      s.photo && el('a', { className: 'thumb', href: s.photo.source, target: '_blank', rel: 'noopener', title: s.photo.credit },
+        el('img', { src: s.photo.url, alt: s.name, loading: 'lazy' })),
+      el('div', {},
+        el('b', { textContent: s.name }),
+        el('p', { textContent: s.description }),
+        s.photo && credit(s.photo)));
+  }
+
+  function show(trip) {
+    const { city, climate } = trip;
+    result.replaceChildren(
+      el('section', { className: 'card hero' },
+        city.photo && el('img', { src: city.photo.url, alt: city.name }),
+        el('div', { className: 'body' },
+          el('h2', { textContent: trip.title }),
+          el('p', { className: 'meta', textContent: city.tagline }),
+          el('p', { className: 'meta', textContent: `🌡 평균 ${climate.avgTemp}℃ · 👕 ${climate.wear}` }),
+          el('p', { textContent: climate.note }),
+          el('p', {}, el('a', { href: trip.link, target: '_blank', rel: 'noopener', textContent: '지도와 함께 자세히 보기 →' })),
+          city.photo && credit(city.photo))),
+      ...trip.itinerary.map(d => el('section', { className: 'card' },
+        el('div', { className: 'body' },
+          el('h3', { textContent: `Day ${d.day} · ${d.title}` }),
+          el('p', { className: 'meta', textContent: `이동 약 ${d.totalKm}km · ${d.endTime} 마무리` }),
+          el('ul', {}, ...d.schedule.filter(x => x.type === 'spot').map(spotRow))))));
+  }
+
+  async function draw() {
+    const query = new URLSearchParams([...new FormData(form)].filter(([, v]) => v)).toString();
+    const url = query ? `${API}?${query}` : API;
+    link.href = link.textContent = url;
+    go.disabled = true;
+    result.replaceChildren(el('p', { textContent: '여행을 뽑는 중…' }));
+    try {
+      const res = await fetch(url);
+      const data = await res.json();
+      if (!res.ok) throw new Error(data.error);
+      show(data);
+    } catch (e) {
+      result.replaceChildren(el('p', { textContent: `불러오지 못했어요: ${e.message}` }));
+    } finally {
+      go.disabled = false;
+    }
+  }
+
+  form.addEventListener('submit', e => { e.preventDefault(); draw(); });
+  draw();
+</script>
+</body>
+</html>

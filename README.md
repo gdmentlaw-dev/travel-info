@@ -15,6 +15,18 @@ powershell -ExecutionPolicy Bypass -File serve.ps1
 
 브라우저에서 http://localhost:5173 을 엽니다. 주소에 `?city=okinawa&month=12&days=4`처럼 조건을 붙일 수 있어요.
 
+## API
+
+`GET https://travel-info-oghv.vercel.app/api/random_trip` — 도시·달·일수를 랜덤으로 골라 일정을 JSON으로 돌려줍니다. (Vercel 서버리스 함수, `api/random_trip.js`)
+
+| 파라미터 | 값 | 생략하면 |
+| --- | --- | --- |
+| `city` | `okinawa`, `kagoshima`, `takamatsu`, `osaka`, `tokyo`, `hakodate`, `sapporo` | 랜덤 |
+| `month` | 1~12 | 랜덤 |
+| `days` | 2~5 | 랜덤 |
+
+사용 예제 페이지는 `random.html`입니다.
+
 ## 구조
 
 | 파일 | 내용 |
